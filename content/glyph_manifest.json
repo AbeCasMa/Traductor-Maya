@@ -1,0 +1,34 @@
+{
+  "mode": "placeholder",
+  "modes": {
+    "placeholder": {
+      "symbols": {
+        "inactive": "◌",
+        "active": "◔",
+        "year_done": "◉",
+        "month_done": "▣",
+        "day_done": "✦"
+      },
+      "cards": {
+        "year": {
+          "title": "Año",
+          "helper": "El primer bloque se activa al completar el año"
+        },
+        "month": {
+          "title": "Mes",
+          "helper": "El segundo bloque se activa al capturar el mes"
+        },
+        "day": {
+          "title": "Día",
+          "helper": "El tercer bloque se activa al capturar el día"
+        }
+      }
+    },
+    "real_glyphs": {
+      "enabled": false,
+      "asset_root": "content/glyphs",
+      "symbols": {},
+      "cards": {}
+    }
+  }
+}

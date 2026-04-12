@@ -1,0 +1,43 @@
+{
+  "app": {
+    "main_title": "Traductor de fechas gregorianas a maya",
+    "museum_name": "Museo de Historia Mexicana",
+    "intro_text": "MVP interactivo para captura de fecha y visualización progresiva",
+    "tip_text": "Flujo demo: escribe año, mes y día. Cada bloque responde visualmente y al final se muestra el resultado maya.",
+    "footer_text": "Presiona Esc para salir del modo pantalla completa durante pruebas."
+  },
+  "date_input": {
+    "title": "Ingresa una fecha",
+    "intro_text": "Captura año, mes y día para revelar su equivalencia en calendario maya",
+    "year_label": "Año",
+    "month_label": "Mes",
+    "day_label": "Día",
+    "year_placeholder": "2026",
+    "month_placeholder": "03",
+    "day_placeholder": "27"
+  },
+  "actions": {
+    "convert": "Convertir",
+    "clear": "Limpiar"
+  },
+  "result": {
+    "title": "Resultado",
+    "empty": "Completa la fecha para ver el resultado.",
+    "year_captured": "Año capturado. La interfaz ya está construyendo la representación.",
+    "month_captured": "Mes capturado. Falta el día para revelar el resultado final.",
+    "date_complete": "Fecha completa. Procesando equivalencia maya...",
+    "success": "Equivalencia maya calculada correctamente.",
+    "long_count_label": "Cuenta Larga",
+    "tzolkin_label": "Tzolk'in",
+    "haab_label": "Haab"
+  },
+  "errors": {
+    "missing_parts": "Completa año, mes y día.",
+    "invalid_number": "La fecha debe contener solo números.",
+    "month_out_of_range": "El mes debe estar entre 1 y 12.",
+    "day_less_than_one": "El día debe ser mayor a 0.",
+    "invalid_gregorian_date": "La fecha gregoriana no es válida.",
+    "before_long_count": "La fecha es anterior al inicio de la cuenta larga maya con esta correlación.",
+    "content_load": "No se pudo cargar todo el contenido configurable. Se usarán textos base."
+  }
+}

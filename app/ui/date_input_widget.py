@@ -3,29 +3,43 @@ from PySide6.QtGui import QIntValidator
 from PySide6.QtWidgets import QWidget, QHBoxLayout, QLineEdit, QLabel, QVBoxLayout
 
 from app.config import CARD_COLOR, MUTED_TEXT_COLOR, PRIMARY_COLOR, TEXT_COLOR
+from app.core.content_loader import get_text
 
 
 class DateInputWidget(QWidget):
     changed = Signal(str, str, str)
     completed = Signal(str, str, str)
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self, labels: dict | None = None, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self.labels = labels or {}
 
         root = QVBoxLayout(self)
         root.setSpacing(10)
 
-        title = QLabel("Ingresa una fecha")
+        title = QLabel(get_text(self.labels, "date_input", "title"))
         title.setStyleSheet(f"font-size: 24px; font-weight: 700; color: {TEXT_COLOR};")
-        subtitle = QLabel("Captura año, mes y día para revelar su equivalencia en calendario maya")
+        subtitle = QLabel(get_text(self.labels, "date_input", "intro_text"))
         subtitle.setStyleSheet(f"font-size: 14px; color: {MUTED_TEXT_COLOR};")
 
         fields = QHBoxLayout()
         fields.setSpacing(16)
 
-        self.year_input = self._build_input("Año", "2026", 4)
-        self.month_input = self._build_input("Mes", "03", 2)
-        self.day_input = self._build_input("Día", "27", 2)
+        self.year_input = self._build_input(
+            get_text(self.labels, "date_input", "year_label"),
+            get_text(self.labels, "date_input", "year_placeholder"),
+            4,
+        )
+        self.month_input = self._build_input(
+            get_text(self.labels, "date_input", "month_label"),
+            get_text(self.labels, "date_input", "month_placeholder"),
+            2,
+        )
+        self.day_input = self._build_input(
+            get_text(self.labels, "date_input", "day_label"),
+            get_text(self.labels, "date_input", "day_placeholder"),
+            2,
+        )
 
         fields.addWidget(self.year_input.parent())
         fields.addWidget(self.month_input.parent())
@@ -84,12 +98,17 @@ class DateInputWidget(QWidget):
             self.day_input.setFocus()
 
     def _emit_changed(self) -> None:
-        year = self.year_input.text().strip()
-        month = self.month_input.text().strip()
-        day = self.day_input.text().strip()
+        year, month, day = self.current_values()
         self.changed.emit(year, month, day)
         if len(year) == 4 and len(month) >= 1 and len(day) >= 1:
             self.completed.emit(year, month, day)
+
+    def current_values(self) -> tuple[str, str, str]:
+        return (
+            self.year_input.text().strip(),
+            self.month_input.text().strip(),
+            self.day_input.text().strip(),
+        )
 
     def clear_all(self) -> None:
         self.year_input.clear()

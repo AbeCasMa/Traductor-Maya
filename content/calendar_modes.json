@@ -1,0 +1,13 @@
+{
+  "default_mode": "long_count_tzolkin_haab",
+  "modes": {
+    "long_count_tzolkin_haab": {
+      "enabled": true,
+      "result_fields": [
+        "long_count",
+        "tzolkin",
+        "haab"
+      ]
+    }
+  }
+}

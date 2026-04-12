@@ -1,0 +1,12 @@
+{
+  "app": {
+    "title": "Traductor de fechas gregorianas a maya",
+    "museum_name": "Museo de Historia Mexicana"
+  },
+  "kiosk": {
+    "fullscreen": true,
+    "inactivity_ms": 30000,
+    "exit_shortcut": "Esc"
+  },
+  "glyph_mode": "placeholder"
+}
