@@ -1,9 +1,27 @@
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QKeySequence, QShortcut
-from PySide6.QtWidgets import QWidget, QLabel, QVBoxLayout, QHBoxLayout, QPushButton, QMessageBox
+from PySide6.QtCore import Qt, QMargins
+from PySide6.QtGui import QKeySequence, QShortcut, QPainter, QPixmap
+from PySide6.QtWidgets import (
+    QWidget,
+    QLabel,
+    QVBoxLayout,
+    QHBoxLayout,
+    QPushButton,
+    QComboBox,
+    QFrame,
+    QMessageBox,
+    QSizePolicy,
+)
 
-from app.config import APP_TITLE, CARD_COLOR, INACTIVITY_MS, MUSEUM_NAME, MUTED_TEXT_COLOR, PRIMARY_COLOR, PRIMARY_DARK, SURFACE_COLOR, TEXT_COLOR
-from app.core.date_validator import parse_date_parts
+from app.config import APP_TITLE, INACTIVITY_MS
+from app.core.content_loader import (
+    available_languages,
+    get_asset_path,
+    get_default_language,
+    load_config,
+    load_glyph_manifest,
+    load_labels,
+)
+from app.core.date_validator import parse_date_parts, validate_partial_date_parts
 from app.core.interaction_state import InteractionState
 from app.core.maya_converter import convert_gregorian_to_maya
 from app.services.inactivity_service import InactivityService
@@ -15,106 +33,255 @@ from app.ui.symbol_stage_widget import SymbolStageWidget
 class MainWindow(QWidget):
     def __init__(self) -> None:
         super().__init__()
-        self.setWindowTitle(APP_TITLE)
+        self.config = load_config()
+        self.language = get_default_language(self.config)
+        self.labels = load_labels(self.language)
+        self.glyph_manifest = load_glyph_manifest(self.config)
+        self.background = QPixmap(str(get_asset_path(self.config, "background")))
+        self.root_layout: QVBoxLayout | None = None
+        self.active_error_key: str | None = None
+
+        app_config = self.config.get("app", {})
+        self.setWindowTitle(app_config.get("title", APP_TITLE))
         self.setObjectName("mainWindow")
         self._build_ui()
         self._connect_events()
+        self._apply_language()
 
-        self.inactivity_service = InactivityService(INACTIVITY_MS, self)
+        inactivity_ms = int(app_config.get("inactivity_ms", INACTIVITY_MS))
+        self.inactivity_service = InactivityService(inactivity_ms, self)
         self.inactivity_service.timed_out.connect(self.reset_experience)
 
         exit_shortcut = QShortcut(QKeySequence("Esc"), self)
         exit_shortcut.activated.connect(self.close)
 
+    def paintEvent(self, event) -> None:
+        super().paintEvent(event)
+        painter = QPainter(self)
+        if not self.background.isNull():
+            scaled = self.background.scaled(self.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            x = (self.width() - scaled.width()) // 2
+            y = (self.height() - scaled.height()) // 2
+            painter.fillRect(self.rect(), Qt.black)
+            painter.drawPixmap(x, y, scaled)
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._update_safe_area()
+
     def _build_ui(self) -> None:
         self.setStyleSheet(
-            f"""
-            QWidget#mainWindow {{
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
-                    stop:0 {PRIMARY_DARK}, stop:1 {PRIMARY_COLOR});
-            }}
+            """
+            QWidget#mainWindow {
+                background: #21002C;
+            }
+            QLabel {
+                letter-spacing: 0px;
+            }
+            QComboBox {
+                background: rgba(42, 0, 46, 225);
+                color: #F5E6BE;
+                border: 1px solid #C9872C;
+                border-radius: 8px;
+                padding: 8px 28px 8px 12px;
+                font-size: 14px;
+                font-weight: 700;
+            }
+            QComboBox QAbstractItemView {
+                background: #2A002E;
+                color: #F5E6BE;
+                selection-background-color: #6A2F76;
+                border: 1px solid #C9872C;
+            }
             """
         )
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(40, 32, 40, 32)
-        root.setSpacing(22)
+        self.root_layout = root
+        root.setSpacing(10)
 
-        header = QVBoxLayout()
-        museum = QLabel(MUSEUM_NAME)
-        museum.setStyleSheet("font-size: 15px; color: #E9DAF8; font-weight: 600;")
-        title = QLabel(APP_TITLE)
-        title.setStyleSheet("font-size: 36px; color: white; font-weight: 800;")
-        subtitle = QLabel("MVP interactivo para captura de fecha y visualización progresiva")
-        subtitle.setStyleSheet("font-size: 16px; color: #E9DAF8;")
-        header.addWidget(museum)
-        header.addWidget(title)
-        header.addWidget(subtitle)
+        header = QHBoxLayout()
+        header.setSpacing(18)
 
-        body = QHBoxLayout()
-        body.setSpacing(22)
-
-        left = QVBoxLayout()
-        left.setSpacing(18)
-        right = QVBoxLayout()
-        right.setSpacing(18)
-
-        self.date_input = DateInputWidget()
-        self.stage_widget = SymbolStageWidget()
-        self.result_panel = ResultPanel()
-
-        tip_card = QLabel(
-            "Flujo demo: escribe año, mes y día. Cada bloque responde visualmente y al final se muestra el resultado maya."
-        )
-        tip_card.setWordWrap(True)
-        tip_card.setAlignment(Qt.AlignLeft | Qt.AlignTop)
-        tip_card.setStyleSheet(
-            f"background: {CARD_COLOR}; color: {MUTED_TEXT_COLOR}; border-radius: 22px; padding: 18px; font-size: 14px;"
-        )
-
-        self.clear_button = QPushButton("Limpiar")
-        self.clear_button.setFixedHeight(52)
-        self.clear_button.setStyleSheet(
-            f"""
-            QPushButton {{
-                background: white;
-                color: {PRIMARY_COLOR};
-                border: 2px solid #D9C9EA;
-                border-radius: 16px;
-                font-size: 16px;
-                font-weight: 700;
-                padding: 10px 18px;
-            }}
-            QPushButton:hover {{
-                border-color: {PRIMARY_COLOR};
-            }}
+        brand = QVBoxLayout()
+        brand.setSpacing(4)
+        self.identity = QLabel(self.config.get("app", {}).get("museum_name", ""))
+        self.identity.setStyleSheet("font-size: 12px; color: #F4E7C5; font-weight: 700;")
+        self.title = QLabel()
+        self.title.setAlignment(Qt.AlignCenter)
+        self.title.setStyleSheet(
+            """
+            font-family: Georgia, 'Times New Roman', serif;
+            font-size: 52px;
+            font-weight: 900;
+            color: #D8A53A;
             """
         )
+        self.subtitle = QLabel()
+        self.subtitle.setAlignment(Qt.AlignCenter)
+        self.subtitle.setStyleSheet("font-size: 14px; color: #FFFFFF; font-weight: 600;")
 
-        left.addWidget(self.date_input)
-        left.addWidget(self.stage_widget)
-        left.addWidget(tip_card)
-        left.addWidget(self.clear_button, alignment=Qt.AlignLeft)
+        title_row = QHBoxLayout()
+        title_row.addStretch(1)
+        title_row.addWidget(self.title)
+        title_row.addStretch(1)
 
-        right.addWidget(self.result_panel)
-        right.addStretch(1)
+        identity_row = QHBoxLayout()
+        identity_row.setContentsMargins(34, 0, 0, 0)
+        identity_row.addWidget(self.identity, alignment=Qt.AlignLeft)
+        identity_row.addStretch(1)
 
-        body.addLayout(left, 3)
-        body.addLayout(right, 2)
+        brand.addLayout(identity_row)
+        brand.addLayout(title_row)
+        brand.addWidget(self.subtitle, alignment=Qt.AlignCenter)
 
-        footer = QLabel("Presiona Esc para salir del modo pantalla completa durante pruebas.")
-        footer.setStyleSheet("font-size: 13px; color: #E9DAF8;")
+        language_box = QVBoxLayout()
+        language_box.setSpacing(6)
+        self.language_label = QLabel()
+        self.language_label.setAlignment(Qt.AlignCenter)
+        self.language_label.setStyleSheet("font-size: 12px; color: #E0AA2F; font-weight: 800;")
+        self.language_selector = QComboBox()
+        self.language_selector.setMinimumWidth(132)
+        for code, label in available_languages().items():
+            self.language_selector.addItem(label, code)
+        self.clear_button = QPushButton()
+        self.clear_button.setCursor(Qt.PointingHandCursor)
+        self.clear_button.setMinimumHeight(34)
+        self.clear_button.setStyleSheet(
+            """
+            QPushButton {
+                background: rgba(42, 0, 46, 210);
+                color: #F4E7C5;
+                border: 1px solid #C9872C;
+                border-radius: 8px;
+                font-size: 13px;
+                font-weight: 800;
+                padding: 6px 14px;
+            }
+            QPushButton:hover {
+                border-color: #F0C86A;
+                color: #FFFFFF;
+            }
+            """
+        )
+        language_box.addWidget(self.language_label)
+        language_box.addWidget(self.language_selector)
+        language_box.addWidget(self.clear_button)
+
+        header.addLayout(brand, 1)
+        header.addLayout(language_box)
+
+        top_body = QHBoxLayout()
+        top_body.setSpacing(12)
+        self.date_input = DateInputWidget()
+        self.help_panel = self._build_help_panel()
+        self.date_input.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        self.help_panel.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        top_body.addWidget(self.date_input, 5)
+        top_body.addWidget(self.help_panel, 3)
+
+        bottom_body = QHBoxLayout()
+        bottom_body.setSpacing(12)
+        self.stage_widget = SymbolStageWidget()
+        self.result_panel = ResultPanel()
+        bottom_body.addWidget(self.stage_widget, 6)
+        bottom_body.addWidget(self.result_panel, 5)
 
         root.addLayout(header)
-        root.addLayout(body, 1)
-        root.addWidget(footer)
+        root.addLayout(top_body, 3)
+        root.addLayout(bottom_body, 4)
+        self._update_safe_area()
+
+    def _update_safe_area(self) -> None:
+        if self.root_layout is None:
+            return
+        width = max(self.width(), 1)
+        height = max(self.height(), 1)
+        horizontal = max(72, min(142, int(width * 0.085)))
+        vertical = max(18, min(34, int(height * 0.035)))
+        self.root_layout.setContentsMargins(QMargins(horizontal, vertical, horizontal, vertical))
+
+    def _build_help_panel(self) -> QFrame:
+        panel = QFrame()
+        panel.setStyleSheet(
+            """
+            QFrame {
+                background: rgba(42, 0, 46, 220);
+                border: 1px solid #C9872C;
+                border-radius: 10px;
+            }
+            """
+        )
+        layout = QVBoxLayout(panel)
+        layout.setContentsMargins(16, 14, 16, 14)
+        layout.setSpacing(8)
+
+        self.help_icon = QLabel("◎")
+        self.help_icon.setAlignment(Qt.AlignCenter)
+        self.help_icon.setStyleSheet("font-size: 34px; color: #D8A53A; font-weight: 800;")
+        self.help_title = QLabel()
+        self.help_title.setAlignment(Qt.AlignCenter)
+        self.help_title.setWordWrap(True)
+        self.help_title.setStyleSheet("font-size: 14px; color: #E0AA2F; font-weight: 800;")
+        self.help_step_1 = QLabel()
+        self.help_step_2 = QLabel()
+        for label in (self.help_step_1, self.help_step_2):
+            label.setWordWrap(True)
+            label.setStyleSheet("font-size: 13px; color: #FFFFFF; font-weight: 600;")
+
+        layout.addWidget(self.help_icon)
+        layout.addWidget(self.help_title)
+        layout.addSpacing(2)
+        layout.addWidget(self.help_step_1)
+        layout.addWidget(self.help_step_2)
+        return panel
 
     def _connect_events(self) -> None:
         self.date_input.changed.connect(self.on_date_changed)
+        self.date_input.convert_requested.connect(self.on_convert_requested)
         self.clear_button.clicked.connect(self.reset_experience)
+        self.language_selector.currentIndexChanged.connect(self.on_language_changed)
+
+    def _apply_language(self) -> None:
+        self.labels = load_labels(self.language)
+        self.setWindowTitle(self.labels.get("home_title", APP_TITLE))
+        self.title.setText(self.labels.get("home_title", ""))
+        self.subtitle.setText(f"◆  {self.labels.get('home_subtitle', '')}  ◆")
+        self.language_label.setText(self.labels.get("language_label", ""))
+        self.clear_button.setText(self.labels.get("clear_button", ""))
+        self.help_title.setText(self.labels.get("how_it_works_title", ""))
+        self.help_step_1.setText(f"▣  {self.labels.get('how_it_works_step_1', '')}")
+        self.help_step_2.setText(f"▣  {self.labels.get('how_it_works_step_2', '')}")
+        self.date_input.update_labels(self.labels, self.language)
+        self.stage_widget.update_labels(self.labels)
+        self.stage_widget.update_glyphs(self.glyph_manifest)
+        self.result_panel.update_labels(self.labels)
+
+        index = self.language_selector.findData(self.language)
+        if index >= 0 and self.language_selector.currentIndex() != index:
+            self.language_selector.blockSignals(True)
+            self.language_selector.setCurrentIndex(index)
+            self.language_selector.blockSignals(False)
+
+    def on_language_changed(self, *_args) -> None:
+        self.language = self.language_selector.currentData()
+        self._apply_language()
+        self.on_date_changed(
+            self.date_input.year_input.text().strip(),
+            self.date_input.month_input.text().strip(),
+            self.date_input.day_input.text().strip(),
+        )
 
     def on_date_changed(self, year_text: str, month_text: str, day_text: str) -> None:
         self.inactivity_service.reset()
+
+        ok, message = validate_partial_date_parts(year_text, month_text, day_text)
+        if not ok:
+            self._reset_conversion_state()
+            self._show_validation_error(message)
+            return
+
+        self.active_error_key = None
         state = InteractionState(
             year_complete=len(year_text) == 4,
             month_complete=len(month_text) >= 1,
@@ -127,19 +294,88 @@ class MainWindow(QWidget):
             self.result_panel.reset()
             return
 
+        self._convert_date(year_text, month_text, day_text)
+
+    def on_convert_requested(self, year_text: str, month_text: str, day_text: str) -> None:
+        self.inactivity_service.reset()
+        self._convert_date(year_text, month_text, day_text)
+
+    def _convert_date(self, year_text: str, month_text: str, day_text: str) -> None:
         ok, message, parsed = parse_date_parts(year_text, month_text, day_text)
         if not ok:
-            self.result_panel.show_error(message)
+            self._reset_conversion_state()
+            self._show_validation_error(message)
             return
 
         try:
             result = convert_gregorian_to_maya(parsed.year, parsed.month, parsed.day)
+            self.active_error_key = None
             self.result_panel.show_result(result)
         except ValueError as error:
-            self.result_panel.show_error(str(error))
+            self._reset_conversion_state()
+            self._show_validation_error(str(error))
+
+    def _reset_conversion_state(self) -> None:
+        self.stage_widget.reset()
+        self.result_panel.reset()
+
+    def _show_validation_error(self, message: str) -> None:
+        translated_message = self._translate_core_message(message)
+        if self.active_error_key == message:
+            return
+        self.active_error_key = message
+
+        dialog = QMessageBox(self)
+        dialog.setWindowTitle(self.labels.get("validation_error_title", "Invalid date"))
+        dialog.setIcon(QMessageBox.Warning)
+        dialog.setText(translated_message)
+        dialog.setStandardButtons(QMessageBox.Ok)
+        dialog.setStyleSheet(
+            """
+            QMessageBox {
+                background: #2A002E;
+            }
+            QMessageBox QLabel {
+                color: #F4E7C5;
+                font-size: 15px;
+                font-weight: 700;
+                min-width: 320px;
+            }
+            QMessageBox QPushButton {
+                background: #D6A436;
+                color: #240027;
+                border: 1px solid #F0C86A;
+                border-radius: 8px;
+                font-size: 13px;
+                font-weight: 800;
+                padding: 7px 22px;
+                min-width: 86px;
+            }
+            """
+        )
+        dialog.exec()
+
+    def _translate_core_message(self, message: str) -> str:
+        message_keys = {
+            "date_required": "date_required",
+            "date_numeric": "date_numeric",
+            "month_invalid": "month_invalid",
+            "day_invalid": "day_invalid",
+            "gregorian_invalid": "gregorian_invalid",
+            "Completa año, mes y día.": "date_required",
+            "La fecha debe contener solo números.": "date_numeric",
+            "El mes debe estar entre 1 y 12.": "month_invalid",
+            "El día debe ser mayor a 0.": "day_invalid",
+            "El día debe estar entre 1 y 31.": "day_invalid",
+            "La fecha gregoriana no es válida.": "gregorian_invalid",
+            "La fecha es anterior al inicio de la cuenta larga maya con esta correlación.": "maya_too_early",
+        }
+        key = message_keys.get(message)
+        return self.labels.get(key, message) if key else message
 
     def reset_experience(self) -> None:
         self.date_input.clear_all()
+        self.active_error_key = None
         self.stage_widget.reset()
         self.result_panel.reset()
         self.inactivity_service.reset()

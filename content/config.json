@@ -1,0 +1,17 @@
+{
+  "app": {
+    "title": "Traductor Maya",
+    "museum_name": "Museo de Historia Mexicana",
+    "default_language": "es",
+    "fullscreen": true,
+    "inactivity_ms": 30000
+  },
+  "glyphs": {
+    "mode": "placeholder",
+    "manifest": "content/glyph_manifest.json",
+    "real_glyphs_ready": false
+  },
+  "assets": {
+    "background": "app/assets/backgrounds/maya_purple_bg.png"
+  }
+}

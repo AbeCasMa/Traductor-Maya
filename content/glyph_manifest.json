@@ -1,0 +1,15 @@
+{
+  "mode": "placeholder",
+  "placeholder": {
+    "year": "◉",
+    "month": "▣",
+    "day": "✦",
+    "pending": "◌",
+    "active": "◔"
+  },
+  "real_glyphs": {
+    "year": "",
+    "month": "",
+    "day": ""
+  }
+}
