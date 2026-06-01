@@ -60,7 +60,16 @@ def load_glyph_manifest(config: dict[str, Any] | None = None) -> dict[str, Any]:
     if not manifest:
         return {
             "mode": "placeholder",
-            "placeholder": {"year": "◉", "month": "▣", "day": "✦", "pending": "◌", "active": "◔"},
-            "real_glyphs": {"year": "", "month": "", "day": ""},
+            "placeholder": {
+                "pending": "◌",
+                "numerals": {"dot": "•", "bar": "━━━━", "shell": "◎"},
+                "tzolkin_signs": {"default": "✦"},
+                "haab_months": {"default": "▣"},
+            },
+            "real_glyphs": {
+                "numerals": {"dot": "", "bar": "", "shell": ""},
+                "tzolkin_signs": {"default": ""},
+                "haab_months": {"default": ""},
+            },
         }
     return manifest

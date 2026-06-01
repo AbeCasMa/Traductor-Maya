@@ -310,6 +310,7 @@ class MainWindow(QWidget):
         try:
             result = convert_gregorian_to_maya(parsed.year, parsed.month, parsed.day)
             self.active_error_key = None
+            self.stage_widget.show_result(result)
             self.result_panel.show_result(result)
         except ValueError as error:
             self._reset_conversion_state()

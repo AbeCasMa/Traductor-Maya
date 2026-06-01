@@ -1,15 +1,30 @@
 {
   "mode": "placeholder",
   "placeholder": {
-    "year": "◉",
-    "month": "▣",
-    "day": "✦",
     "pending": "◌",
-    "active": "◔"
+    "numerals": {
+      "dot": "•",
+      "bar": "━━━━",
+      "shell": "◎"
+    },
+    "tzolkin_signs": {
+      "default": "✦"
+    },
+    "haab_months": {
+      "default": "▣"
+    }
   },
   "real_glyphs": {
-    "year": "",
-    "month": "",
-    "day": ""
+    "numerals": {
+      "dot": "",
+      "bar": "",
+      "shell": ""
+    },
+    "tzolkin_signs": {
+      "default": ""
+    },
+    "haab_months": {
+      "default": ""
+    }
   }
 }
