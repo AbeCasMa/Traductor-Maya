@@ -4,7 +4,7 @@
     "museum_name": "Museo de Historia Mexicana",
     "default_language": "es",
     "fullscreen": true,
-    "inactivity_ms": 30000
+    "inactivity_ms": 60000
   },
   "glyphs": {
     "mode": "placeholder",

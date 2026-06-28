@@ -18,18 +18,24 @@ GlyphAsset = str | dict[str, str]
 
 
 def asset_text(asset: GlyphAsset, fallback: str) -> str:
+    """Extrae texto de un asset resuelto o usa fallback."""
+
     if isinstance(asset, dict):
         return str(asset.get("value") or fallback) if asset.get("kind") == "text" else fallback
     return str(asset or fallback)
 
 
 def asset_image_path(asset: GlyphAsset) -> str:
+    """Devuelve ruta de imagen solo para assets resueltos como imagen."""
+
     if isinstance(asset, dict) and asset.get("kind") == "image":
         return str(asset.get("value") or "")
     return ""
 
 
 def maya_numeral_text(value: int, symbols: dict[str, str]) -> str:
+    """Representa un número maya con puntos, barras y concha en texto."""
+
     if value <= 0:
         return symbols.get("shell", "◎")
 
@@ -46,6 +52,8 @@ def maya_numeral_text(value: int, symbols: dict[str, str]) -> str:
 
 
 class MayaNumeralMark(QFrame):
+    """Celda visual para un numeral maya: imagen si existe, texto si falta."""
+
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.current_image_path = ""
@@ -65,6 +73,7 @@ class MayaNumeralMark(QFrame):
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
         if self.current_image_path:
+            # Al cambiar tamaño se reescala el pixmap desde el archivo original.
             self._set_image(self.current_image_path)
 
     def set_pending(self, asset: GlyphAsset) -> None:
@@ -86,6 +95,8 @@ class MayaNumeralMark(QFrame):
         self.symbol.setStyleSheet("font-size: 17px; color: #2D0035; font-weight: 900;")
 
     def _set_asset_image(self, asset: GlyphAsset) -> bool:
+        """Intenta pintar imagen y avisa si debe usarse texto fallback."""
+
         image_path = asset_image_path(asset)
         if not image_path:
             return False
@@ -107,6 +118,8 @@ class MayaNumeralMark(QFrame):
 
 
 class MayaGlyphMark(QFrame):
+    """Celda visual para glifos de calendario Tzolk'in o Haab."""
+
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.current_image_path = ""
@@ -126,6 +139,7 @@ class MayaGlyphMark(QFrame):
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
         if self.current_image_path:
+            # Mantiene la imagen nítida y centrada cuando cambia el layout.
             self._set_image(self.current_image_path)
 
     def set_pending(self, asset: GlyphAsset) -> None:
@@ -147,6 +161,8 @@ class MayaGlyphMark(QFrame):
         self.symbol.setStyleSheet("font-size: 46px; color: #2D0035; font-weight: 800;")
 
     def _set_asset_image(self, asset: GlyphAsset) -> bool:
+        """Intenta pintar imagen y deja caer a texto si no hay pixmap válido."""
+
         image_path = asset_image_path(asset)
         if not image_path:
             return False
@@ -168,6 +184,8 @@ class MayaGlyphMark(QFrame):
 
 
 class GlyphSection(QWidget):
+    """Grupo de marcas usado por los cinco componentes de Cuenta Larga."""
+
     def __init__(self, marker_count: int, parent: QWidget | None = None) -> None:
         super().__init__(parent)
 
@@ -194,6 +212,8 @@ class GlyphSection(QWidget):
 
 
 class CalendarPairSection(QWidget):
+    """Par visual numeral + glifo para Tzolk'in y Haab."""
+
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
 
@@ -236,6 +256,8 @@ class StripDivider(QWidget):
 
 
 class MayaGlyphStrip(QFrame):
+    """Composición visual completa de Cuenta Larga, Tzolk'in y Haab."""
+
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
 
@@ -281,6 +303,8 @@ class MayaGlyphStrip(QFrame):
         haab_numeral: GlyphAsset,
         haab_glyph: GlyphAsset,
     ) -> None:
+        """Distribuye assets ya resueltos en las secciones del strip."""
+
         for index, mark in enumerate(self.long_count.marks):
             mark.set_numeral(
                 long_count_assets[index] if index < len(long_count_assets) else DEFAULT_NUMERAL_SYMBOLS["shell"]
@@ -290,6 +314,8 @@ class MayaGlyphStrip(QFrame):
 
 
 class SymbolStageWidget(QWidget):
+    """Adaptador entre MayaDate del core y la representación visual de glifos."""
+
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.glyphs: dict[str, object] = {
@@ -326,6 +352,8 @@ class SymbolStageWidget(QWidget):
         self.glyph_strip.update_labels(labels)
 
     def update_glyphs(self, glyph_manifest: dict) -> None:
+        """Recibe el manifest resuelto por el core sin resolver rutas en la UI."""
+
         self.glyphs.update(
             {
                 key: value
@@ -339,6 +367,8 @@ class SymbolStageWidget(QWidget):
         self.reset()
 
     def show_result(self, result: MayaDate) -> None:
+        """Convierte los textos de MayaDate en assets visuales del manifest."""
+
         self.glyph_strip.set_done(
             self._long_count_numerals(result.long_count),
             self._numeral_asset(self._leading_number(result.tzolkin)),
@@ -360,6 +390,8 @@ class SymbolStageWidget(QWidget):
         return int(first_part) if first_part.isdigit() else 0
 
     def _calendar_glyph(self, calendar_value: str, manifest_key: str, fallback: str) -> GlyphAsset:
+        """Busca el glifo nominal de Tzolk'in/Haab y aplica fallback."""
+
         glyphs = self.glyphs.get(manifest_key, {})
         if not isinstance(glyphs, dict):
             return fallback
@@ -369,6 +401,8 @@ class SymbolStageWidget(QWidget):
         return value if isinstance(value, (dict, str)) else fallback
 
     def _numeral_asset(self, value: int) -> GlyphAsset:
+        """Usa imagen de numeral 0-19 o genera texto con puntos/barras."""
+
         numerals = self.glyphs.get("numerals", {})
         if isinstance(numerals, dict):
             glyph = numerals.get(str(value))

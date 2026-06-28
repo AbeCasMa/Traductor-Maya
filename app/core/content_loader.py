@@ -10,7 +10,8 @@ CONTENT_DIR = PROJECT_ROOT / "content"
 DEFAULT_LANGUAGE = "es"
 IMAGE_SUFFIXES = {".bmp", ".gif", ".jpeg", ".jpg", ".png", ".svg", ".webp"}
 
-
+# Fallbacks de último recurso. El manifest puede apuntar a imágenes; si faltan,
+# estos símbolos mantienen visible la experiencia.
 DEFAULT_GLYPH_FALLBACKS: dict[str, Any] = {
     "pending": {"text": "◌", "image": "placeholders/pending.png"},
     "numerals": {
@@ -29,6 +30,8 @@ DEFAULT_GLYPH_FALLBACKS: dict[str, Any] = {
 
 
 def _read_json(path: Path) -> dict[str, Any]:
+    """Lee JSON de contenido y descarta formatos inesperados."""
+
     if not path.exists():
         return {}
     with path.open("r", encoding="utf-8") as file:
@@ -37,14 +40,20 @@ def _read_json(path: Path) -> dict[str, Any]:
 
 
 def load_config() -> dict[str, Any]:
+    """Carga la configuración editable de la aplicación."""
+
     return _read_json(CONTENT_DIR / "config.json")
 
 
 def available_languages() -> dict[str, str]:
+    """Idiomas disponibles en el selector de la UI."""
+
     return {"es": "Español", "en": "English"}
 
 
 def normalize_language(language: str | None) -> str:
+    """Evita que un código de idioma no soportado rompa la carga de labels."""
+
     languages = available_languages()
     if language in languages:
         return language
@@ -58,6 +67,8 @@ def get_default_language(config: dict[str, Any] | None = None) -> str:
 
 
 def load_labels(language: str | None = None) -> dict[str, str]:
+    """Carga textos localizados y completa faltantes con español."""
+
     resolved_language = normalize_language(language)
     labels = _read_json(CONTENT_DIR / f"labels_{resolved_language}.json")
     if resolved_language != DEFAULT_LANGUAGE:
@@ -68,11 +79,15 @@ def load_labels(language: str | None = None) -> dict[str, str]:
 
 
 def get_asset_path(config: dict[str, Any], key: str) -> Path:
+    """Resuelve assets generales declarados en config.json."""
+
     relative_path = config.get("assets", {}).get(key, "")
     return PROJECT_ROOT / relative_path
 
 
 def _maya_numeral_text(value: int, symbols: dict[str, str]) -> str:
+    """Genera un numeral maya textual cuando no hay imagen disponible."""
+
     if value <= 0:
         return symbols.get("shell", "◎")
 
@@ -89,6 +104,8 @@ def _maya_numeral_text(value: int, symbols: dict[str, str]) -> str:
 
 
 def _default_manifest() -> dict[str, Any]:
+    """Manifest mínimo usado si el archivo configurable no existe."""
+
     return {
         "mode": "assets",
         "base_path": "app/assets/glyphs",
@@ -106,6 +123,8 @@ def _default_manifest() -> dict[str, Any]:
 
 
 def _asset_slug(value: str) -> str:
+    """Normaliza nombres mayas para sugerir nombres de archivo estables."""
+
     replacements = {
         "'": "",
         "’": "",
@@ -118,10 +137,14 @@ def _asset_slug(value: str) -> str:
 
 
 def _resolve_existing_image(base_path: Path, raw_path: str) -> str:
+    """Devuelve una ruta absoluta solo si la imagen existe en disco."""
+
     if not raw_path:
         return ""
 
     path = Path(raw_path)
+    # Las rutas del manifest suelen ser relativas a base_path, pero también se
+    # aceptan rutas absolutas o relativas al proyecto para facilitar curaduría.
     candidates = [path] if path.is_absolute() else [base_path / path, PROJECT_ROOT / path]
     for candidate in candidates:
         if candidate.exists() and candidate.is_file():
@@ -139,6 +162,8 @@ def _text_glyph(value: Any, fallback: str) -> dict[str, str]:
 
 
 def _image_or_text_glyph(base_path: Path, value: Any, fallback: dict[str, str]) -> dict[str, str]:
+    """Resuelve una entrada del manifest a imagen existente o texto fallback."""
+
     if isinstance(value, dict):
         image = str(value.get("image") or value.get("path") or "")
         text = str(value.get("text") or value.get("symbol") or fallback.get("value", ""))
@@ -150,12 +175,16 @@ def _image_or_text_glyph(base_path: Path, value: Any, fallback: dict[str, str]) 
     image_path = _resolve_existing_image(base_path, image)
     if image_path:
         return {"kind": "image", "value": image_path}
+    # Si la imagen indicada falta, se conserva el texto configurado o el
+    # fallback para que la UI nunca dependa de assets completos.
     if text:
         return {"kind": "text", "value": text}
     return fallback
 
 
 def _fallback_glyph(base_path: Path, value: Any, text_fallback: str) -> dict[str, str]:
+    """Permite que los fallbacks también sean imágenes opcionales."""
+
     fallback = _text_glyph(text_fallback, text_fallback)
     return _image_or_text_glyph(base_path, value, fallback)
 
@@ -166,6 +195,8 @@ def _resolve_mapping(
     fallback: dict[str, str],
     force_fallback: bool = False,
 ) -> dict[str, dict[str, str]]:
+    """Resuelve un grupo completo de glifos del manifest."""
+
     if not isinstance(mapping, dict):
         return {}
     if force_fallback:
@@ -177,6 +208,8 @@ def _resolve_mapping(
 
 
 def _resolve_glyph_manifest(manifest: dict[str, Any]) -> dict[str, Any]:
+    """Normaliza el manifest editable al contrato que consume la UI."""
+
     mode = str(manifest.get("mode") or "assets")
     base_path = PROJECT_ROOT / str(manifest.get("base_path") or "app/assets/glyphs")
     fallbacks = DEFAULT_GLYPH_FALLBACKS.copy()
@@ -194,11 +227,15 @@ def _resolve_glyph_manifest(manifest: dict[str, Any]) -> dict[str, Any]:
 
     numeral_mapping = manifest.get("numerals")
     if not isinstance(numeral_mapping, dict):
+        # Compatibilidad con manifests anteriores que separaban placeholder y
+        # real_glyphs en lugar de usar mapeos directos.
         legacy = manifest.get(mode) or manifest.get("real_glyphs", {})
         numeral_mapping = legacy.get("numerals", {}) if isinstance(legacy, dict) else {}
 
     resolved_numerals: dict[str, dict[str, str]] = {}
     for value in range(20):
+        # El valor 0-19 coincide con el rango usado por Long Count, Tzolk'in y
+        # Haab para pintar numerales en el strip visual.
         key = str(value)
         fallback = _text_glyph(_maya_numeral_text(value, numeral_symbols), numeral_symbols["shell"])
         raw_value = "" if placeholder_mode else numeral_mapping.get(key, "")
@@ -218,6 +255,8 @@ def _resolve_glyph_manifest(manifest: dict[str, Any]) -> dict[str, Any]:
     tzolkin_mapping = manifest.get("tzolkin_signs")
     haab_mapping = manifest.get("haab_months")
     if not isinstance(tzolkin_mapping, dict) or not isinstance(haab_mapping, dict):
+        # Mantiene operativos manifests antiguos aunque el nuevo formato sea el
+        # recomendado para usuarios finales.
         legacy = manifest.get(mode) or manifest.get("real_glyphs", {})
         if isinstance(legacy, dict):
             tzolkin_mapping = tzolkin_mapping if isinstance(tzolkin_mapping, dict) else legacy.get("tzolkin_signs", {})
@@ -240,6 +279,8 @@ def _resolve_glyph_manifest(manifest: dict[str, Any]) -> dict[str, Any]:
 
 
 def load_glyph_manifest(config: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Carga y resuelve el manifest de glifos declarado en config.json."""
+
     config = config or load_config()
     manifest_path = config.get("glyphs", {}).get("manifest", "content/glyph_manifest.json")
     path = PROJECT_ROOT / manifest_path

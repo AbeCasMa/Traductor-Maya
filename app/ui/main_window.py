@@ -31,6 +31,8 @@ from app.ui.symbol_stage_widget import SymbolStageWidget
 
 
 class MainWindow(QWidget):
+    """Ventana principal: conecta contenido, validación, conversión y UI."""
+
     def __init__(self) -> None:
         super().__init__()
         self.config = load_config()
@@ -56,6 +58,8 @@ class MainWindow(QWidget):
         exit_shortcut.activated.connect(self.close)
 
     def paintEvent(self, event) -> None:
+        """Pinta el fondo configurado sin participar en la lógica de datos."""
+
         super().paintEvent(event)
         painter = QPainter(self)
         if not self.background.isNull():
@@ -70,6 +74,8 @@ class MainWindow(QWidget):
         self._update_safe_area()
 
     def _build_ui(self) -> None:
+        """Construye la composición base sin cargar datos de negocio."""
+
         self.setStyleSheet(
             """
             QWidget#mainWindow {
@@ -182,6 +188,8 @@ class MainWindow(QWidget):
 
         bottom_body = QHBoxLayout()
         bottom_body.setSpacing(12)
+        # La parte inferior separa la visualización simbólica del resultado
+        # textual para que ambos consuman el mismo MayaDate sin mezclarse.
         self.stage_widget = SymbolStageWidget()
         self.result_panel = ResultPanel()
         bottom_body.addWidget(self.stage_widget, 6)
@@ -193,6 +201,8 @@ class MainWindow(QWidget):
         self._update_safe_area()
 
     def _update_safe_area(self) -> None:
+        """Ajusta márgenes para mantener la UI legible en fullscreen/kiosco."""
+
         if self.root_layout is None:
             return
         width = max(self.width(), 1)
@@ -202,6 +212,8 @@ class MainWindow(QWidget):
         self.root_layout.setContentsMargins(QMargins(horizontal, vertical, horizontal, vertical))
 
     def _build_help_panel(self) -> QFrame:
+        """Crea el bloque de ayuda textual dependiente del idioma."""
+
         panel = QFrame()
         panel.setStyleSheet(
             """
@@ -237,12 +249,16 @@ class MainWindow(QWidget):
         return panel
 
     def _connect_events(self) -> None:
+        """Conecta señales de UI con el flujo de validación y conversión."""
+
         self.date_input.changed.connect(self.on_date_changed)
         self.date_input.convert_requested.connect(self.on_convert_requested)
         self.clear_button.clicked.connect(self.reset_experience)
         self.language_selector.currentIndexChanged.connect(self.on_language_changed)
 
     def _apply_language(self) -> None:
+        """Recarga labels y conserva el estado visual al cambiar ES/EN."""
+
         self.labels = load_labels(self.language)
         self.setWindowTitle(self.labels.get("home_title", APP_TITLE))
         self.title.setText(self.labels.get("home_title", ""))
@@ -259,11 +275,14 @@ class MainWindow(QWidget):
 
         index = self.language_selector.findData(self.language)
         if index >= 0 and self.language_selector.currentIndex() != index:
+            # Evita disparar otro cambio de idioma mientras sincroniza el combo.
             self.language_selector.blockSignals(True)
             self.language_selector.setCurrentIndex(index)
             self.language_selector.blockSignals(False)
 
     def on_language_changed(self, *_args) -> None:
+        """Aplica el idioma nuevo y reevalúa la fecha escrita actualmente."""
+
         self.language = self.language_selector.currentData()
         self._apply_language()
         self.on_date_changed(
@@ -273,6 +292,8 @@ class MainWindow(QWidget):
         )
 
     def on_date_changed(self, year_text: str, month_text: str, day_text: str) -> None:
+        """Valida captura parcial y convierte automáticamente cuando está completa."""
+
         self.inactivity_service.reset()
 
         ok, message = validate_partial_date_parts(year_text, month_text, day_text)
@@ -282,6 +303,8 @@ class MainWindow(QWidget):
             return
 
         self.active_error_key = None
+        # InteractionState solo describe progreso de captura; la conversión real
+        # ocurre después de parsear y validar la fecha completa.
         state = InteractionState(
             year_complete=len(year_text) == 4,
             month_complete=len(month_text) >= 1,
@@ -297,10 +320,14 @@ class MainWindow(QWidget):
         self._convert_date(year_text, month_text, day_text)
 
     def on_convert_requested(self, year_text: str, month_text: str, day_text: str) -> None:
+        """Permite forzar conversión desde el botón con la misma ruta del core."""
+
         self.inactivity_service.reset()
         self._convert_date(year_text, month_text, day_text)
 
     def _convert_date(self, year_text: str, month_text: str, day_text: str) -> None:
+        """Convierte únicamente después de parsear una fecha gregoriana válida."""
+
         ok, message, parsed = parse_date_parts(year_text, month_text, day_text)
         if not ok:
             self._reset_conversion_state()
@@ -317,10 +344,14 @@ class MainWindow(QWidget):
             self._show_validation_error(str(error))
 
     def _reset_conversion_state(self) -> None:
+        """Limpia únicamente las salidas derivadas de la conversión."""
+
         self.stage_widget.reset()
         self.result_panel.reset()
 
     def _show_validation_error(self, message: str) -> None:
+        """Muestra errores traducidos sin repetir el mismo diálogo activo."""
+
         translated_message = self._translate_core_message(message)
         if self.active_error_key == message:
             return
@@ -357,6 +388,8 @@ class MainWindow(QWidget):
         dialog.exec()
 
     def _translate_core_message(self, message: str) -> str:
+        """Mapea mensajes estables del core a labels del idioma actual."""
+
         message_keys = {
             "date_required": "date_required",
             "date_numeric": "date_numeric",
@@ -375,6 +408,8 @@ class MainWindow(QWidget):
         return self.labels.get(key, message) if key else message
 
     def reset_experience(self) -> None:
+        """Restaura el kiosco a su estado inicial de captura."""
+
         self.date_input.clear_all()
         self.active_error_key = None
         self.stage_widget.reset()

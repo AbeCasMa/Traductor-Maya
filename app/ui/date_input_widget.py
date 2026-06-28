@@ -4,6 +4,8 @@ from PySide6.QtWidgets import QWidget, QHBoxLayout, QLineEdit, QLabel, QVBoxLayo
 
 
 class DateInputWidget(QWidget):
+    """Formulario de captura; emite texto crudo y deja la validación al core."""
+
     changed = Signal(str, str, str)
     completed = Signal(str, str, str)
     convert_requested = Signal(str, str, str)
@@ -77,6 +79,8 @@ class DateInputWidget(QWidget):
         )
 
     def _build_input(self, name: str, max_length: int) -> QLineEdit:
+        """Crea un campo numérico con metadatos usados al reordenar la fecha."""
+
         container = QWidget(self)
         layout = QVBoxLayout(container)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -121,6 +125,8 @@ class DateInputWidget(QWidget):
         return input_field
 
     def update_labels(self, labels: dict[str, str], language: str) -> None:
+        """Actualiza textos visibles y reordena campos según el idioma."""
+
         self.labels = labels
         self.language = language
         self.title.setText(labels.get("input_title", ""))
@@ -135,17 +141,23 @@ class DateInputWidget(QWidget):
         self._rebuild_field_order()
 
     def _ordered_inputs(self) -> list[QLineEdit]:
+        """Define el orden visual y de avance de foco por convención regional."""
+
         if self.language == "en":
             return [self.month_input, self.day_input, self.year_input]
         return [self.day_input, self.month_input, self.year_input]
 
     def _rebuild_field_order(self) -> None:
+        """Reconstruye el layout sin recrear campos ni perder su contenido."""
+
         while self.fields.count():
             self.fields.takeAt(0)
         for field in self._ordered_inputs():
             self.fields.addWidget(field.field_container, 1)
 
     def _advance_focus(self) -> None:
+        """Mueve el foco al siguiente campo cuando el actual llegó a su largo."""
+
         ordered_inputs = self._ordered_inputs()
         for index, field in enumerate(ordered_inputs[:-1]):
             if field.hasFocus() and len(field.text()) == field.maxLength():
@@ -153,6 +165,8 @@ class DateInputWidget(QWidget):
                 return
 
     def _emit_changed(self) -> None:
+        """Notifica cambios progresivos para previsualizar y validar en vivo."""
+
         year = self.year_input.text().strip()
         month = self.month_input.text().strip()
         day = self.day_input.text().strip()
@@ -161,6 +175,8 @@ class DateInputWidget(QWidget):
             self.completed.emit(year, month, day)
 
     def _emit_convert_requested(self) -> None:
+        """Envía la fecha actual cuando el usuario pulsa convertir."""
+
         self.convert_requested.emit(
             self.year_input.text().strip(),
             self.month_input.text().strip(),
@@ -168,6 +184,8 @@ class DateInputWidget(QWidget):
         )
 
     def clear_all(self) -> None:
+        """Limpia la captura y regresa el foco al primer campo visible."""
+
         self.year_input.clear()
         self.month_input.clear()
         self.day_input.clear()
