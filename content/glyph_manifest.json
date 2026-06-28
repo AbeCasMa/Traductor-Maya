@@ -1,30 +1,93 @@
 {
-  "mode": "placeholder",
-  "placeholder": {
-    "pending": "◌",
+  "mode": "assets",
+  "base_path": "app/assets/glyphs",
+  "numerals": {
+    "0": "numerals/0.png",
+    "1": "numerals/1.png",
+    "2": "numerals/2.png",
+    "3": "numerals/3.png",
+    "4": "numerals/4.png",
+    "5": "numerals/5.png",
+    "6": "numerals/6.png",
+    "7": "numerals/7.png",
+    "8": "numerals/8.png",
+    "9": "numerals/9.png",
+    "10": "numerals/10.png",
+    "11": "numerals/11.png",
+    "12": "numerals/12.png",
+    "13": "numerals/13.png",
+    "14": "numerals/14.png",
+    "15": "numerals/15.png",
+    "16": "numerals/16.png",
+    "17": "numerals/17.png",
+    "18": "numerals/18.png",
+    "19": "numerals/19.png"
+  },
+  "tzolkin_signs": {
+    "Imix'": "tzolkin/01_imix.png",
+    "Ik'": "tzolkin/02_ik.png",
+    "Ak'b'al": "tzolkin/03_akbal.png",
+    "K'an": "tzolkin/04_kan.png",
+    "Chikchan": "tzolkin/05_chikchan.png",
+    "Kimi": "tzolkin/06_kimi.png",
+    "Manik'": "tzolkin/07_manik.png",
+    "Lamat": "tzolkin/08_lamat.png",
+    "Muluk": "tzolkin/09_muluk.png",
+    "Ok": "tzolkin/10_ok.png",
+    "Chuwen": "tzolkin/11_chuwen.png",
+    "Eb'": "tzolkin/12_eb.png",
+    "B'en": "tzolkin/13_ben.png",
+    "Ix": "tzolkin/14_ix.png",
+    "Men": "tzolkin/15_men.png",
+    "Kib'": "tzolkin/16_kib.png",
+    "Kab'an": "tzolkin/17_kaban.png",
+    "Etz'nab'": "tzolkin/18_etznab.png",
+    "Kawak": "tzolkin/19_kawak.png",
+    "Ajaw": "tzolkin/20_ajaw.png"
+  },
+  "haab_months": {
+    "Pop": "haab/00_pop.png",
+    "Wo'": "haab/01_wo.png",
+    "Sip": "haab/02_sip.png",
+    "Sotz'": "haab/03_sotz.png",
+    "Sek": "haab/04_sek.png",
+    "Xul": "haab/05_xul.png",
+    "Yaxk'in": "haab/06_yaxkin.png",
+    "Mol": "haab/07_mol.png",
+    "Ch'en": "haab/08_chen.png",
+    "Yax": "haab/09_yax.png",
+    "Sak'": "haab/10_sak.png",
+    "Keh": "haab/11_keh.png",
+    "Mak": "haab/12_mak.png",
+    "K'ank'in": "haab/13_kankin.png",
+    "Muwan": "haab/14_muwan.png",
+    "Pax": "haab/15_pax.png",
+    "K'ayab": "haab/16_kayab.png",
+    "Kumk'u": "haab/17_kumku.png",
+    "Wayeb": "haab/18_wayeb.png"
+  },
+  "fallbacks": {
+    "pending": {
+      "text": "◌",
+      "image": "placeholders/pending.png"
+    },
     "numerals": {
       "dot": "•",
       "bar": "━━━━",
-      "shell": "◎"
+      "shell": "◎",
+      "default": "◎"
     },
     "tzolkin_signs": {
-      "default": "✦"
+      "default": {
+        "text": "✦",
+        "image": "placeholders/tzolkin.png"
+      }
     },
     "haab_months": {
-      "default": "▣"
-    }
-  },
-  "real_glyphs": {
-    "numerals": {
-      "dot": "",
-      "bar": "",
-      "shell": ""
-    },
-    "tzolkin_signs": {
-      "default": ""
-    },
-    "haab_months": {
-      "default": ""
+      "default": {
+        "text": "▣",
+        "image": "placeholders/haab.png"
+      }
     }
   }
 }

@@ -1,4 +1,5 @@
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QWidget, QLabel, QFrame, QHBoxLayout, QVBoxLayout
 
 from app.core.interaction_state import InteractionState
@@ -11,6 +12,21 @@ DEFAULT_NUMERAL_SYMBOLS = {
     "shell": "◎",
     "pending": "◌",
 }
+
+
+GlyphAsset = str | dict[str, str]
+
+
+def asset_text(asset: GlyphAsset, fallback: str) -> str:
+    if isinstance(asset, dict):
+        return str(asset.get("value") or fallback) if asset.get("kind") == "text" else fallback
+    return str(asset or fallback)
+
+
+def asset_image_path(asset: GlyphAsset) -> str:
+    if isinstance(asset, dict) and asset.get("kind") == "image":
+        return str(asset.get("value") or "")
+    return ""
 
 
 def maya_numeral_text(value: int, symbols: dict[str, str]) -> str:
@@ -32,6 +48,7 @@ def maya_numeral_text(value: int, symbols: dict[str, str]) -> str:
 class MayaNumeralMark(QFrame):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self.current_image_path = ""
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(2, 4, 2, 4)
@@ -45,20 +62,54 @@ class MayaNumeralMark(QFrame):
         layout.addWidget(self.symbol, 1)
         self.set_pending(DEFAULT_NUMERAL_SYMBOLS["pending"])
 
-    def set_pending(self, symbol: str) -> None:
-        self.symbol.setText(symbol)
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        if self.current_image_path:
+            self._set_image(self.current_image_path)
+
+    def set_pending(self, asset: GlyphAsset) -> None:
+        if self._set_asset_image(asset):
+            return
+        self.current_image_path = ""
+        self.symbol.setPixmap(QPixmap())
+        self.symbol.setText(asset_text(asset, DEFAULT_NUMERAL_SYMBOLS["pending"]))
         self.setStyleSheet("background: transparent; border: 0;")
         self.symbol.setStyleSheet("font-size: 24px; color: #9A6848; font-weight: 900;")
 
-    def set_numeral(self, text: str) -> None:
-        self.symbol.setText(text)
+    def set_numeral(self, asset: GlyphAsset) -> None:
+        if self._set_asset_image(asset):
+            return
+        self.current_image_path = ""
+        self.symbol.setPixmap(QPixmap())
+        self.symbol.setText(asset_text(asset, DEFAULT_NUMERAL_SYMBOLS["shell"]))
         self.setStyleSheet("background: transparent; border: 0;")
         self.symbol.setStyleSheet("font-size: 17px; color: #2D0035; font-weight: 900;")
+
+    def _set_asset_image(self, asset: GlyphAsset) -> bool:
+        image_path = asset_image_path(asset)
+        if not image_path:
+            return False
+        self.current_image_path = image_path
+        self.setStyleSheet("background: transparent; border: 0;")
+        self.symbol.setStyleSheet("background: transparent;")
+        return self._set_image(image_path)
+
+    def _set_image(self, image_path: str) -> bool:
+        pixmap = QPixmap(image_path)
+        if pixmap.isNull():
+            return False
+        target_size = self.symbol.size()
+        if target_size.width() <= 0 or target_size.height() <= 0:
+            target_size = self.symbol.minimumSize()
+        self.symbol.setText("")
+        self.symbol.setPixmap(pixmap.scaled(target_size, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        return True
 
 
 class MayaGlyphMark(QFrame):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self.current_image_path = ""
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(2, 4, 2, 4)
@@ -72,15 +123,48 @@ class MayaGlyphMark(QFrame):
         layout.addWidget(self.symbol, 1)
         self.set_pending("◌")
 
-    def set_pending(self, symbol: str) -> None:
-        self.symbol.setText(symbol)
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        if self.current_image_path:
+            self._set_image(self.current_image_path)
+
+    def set_pending(self, asset: GlyphAsset) -> None:
+        if self._set_asset_image(asset):
+            return
+        self.current_image_path = ""
+        self.symbol.setPixmap(QPixmap())
+        self.symbol.setText(asset_text(asset, "◌"))
         self.setStyleSheet("background: transparent; border: 0;")
         self.symbol.setStyleSheet("font-size: 44px; color: #9A6848; font-weight: 800;")
 
-    def set_glyph(self, symbol: str) -> None:
-        self.symbol.setText(symbol)
+    def set_glyph(self, asset: GlyphAsset) -> None:
+        if self._set_asset_image(asset):
+            return
+        self.current_image_path = ""
+        self.symbol.setPixmap(QPixmap())
+        self.symbol.setText(asset_text(asset, "✦"))
         self.setStyleSheet("background: transparent; border: 0;")
         self.symbol.setStyleSheet("font-size: 46px; color: #2D0035; font-weight: 800;")
+
+    def _set_asset_image(self, asset: GlyphAsset) -> bool:
+        image_path = asset_image_path(asset)
+        if not image_path:
+            return False
+        self.current_image_path = image_path
+        self.setStyleSheet("background: transparent; border: 0;")
+        self.symbol.setStyleSheet("background: transparent;")
+        return self._set_image(image_path)
+
+    def _set_image(self, image_path: str) -> bool:
+        pixmap = QPixmap(image_path)
+        if pixmap.isNull():
+            return False
+        target_size = self.symbol.size()
+        if target_size.width() <= 0 or target_size.height() <= 0:
+            target_size = self.symbol.minimumSize()
+        self.symbol.setText("")
+        self.symbol.setPixmap(pixmap.scaled(target_size, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        return True
 
 
 class GlyphSection(QWidget):
@@ -104,7 +188,7 @@ class GlyphSection(QWidget):
         layout.addWidget(self.label)
         layout.addLayout(self.mark_row, 1)
 
-    def set_pending(self, symbol: str) -> None:
+    def set_pending(self, symbol: GlyphAsset) -> None:
         for mark in self.marks:
             mark.set_pending(symbol)
 
@@ -131,12 +215,12 @@ class CalendarPairSection(QWidget):
         layout.addWidget(self.label)
         layout.addLayout(self.mark_row, 1)
 
-    def set_pending(self, symbol: str) -> None:
+    def set_pending(self, symbol: GlyphAsset) -> None:
         self.numeral.set_pending(symbol)
         self.glyph.set_pending(symbol)
 
-    def set_done(self, numeral_text: str, glyph: str) -> None:
-        self.numeral.set_numeral(numeral_text)
+    def set_done(self, numeral: GlyphAsset, glyph: GlyphAsset) -> None:
+        self.numeral.set_numeral(numeral)
         self.glyph.set_glyph(glyph)
 
 
@@ -184,33 +268,35 @@ class MayaGlyphStrip(QFrame):
         self.tzolkin.label.setText(labels.get("tzolkin_label", "Tzolk'in"))
         self.haab.label.setText(labels.get("haab_label", "Haab"))
 
-    def set_pending(self, symbol: str) -> None:
+    def set_pending(self, symbol: GlyphAsset) -> None:
         self.long_count.set_pending(symbol)
         self.tzolkin.set_pending(symbol)
         self.haab.set_pending(symbol)
 
     def set_done(
         self,
-        long_count_texts: list[str],
-        tzolkin_text: str,
-        tzolkin_glyph: str,
-        haab_text: str,
-        haab_glyph: str,
+        long_count_assets: list[GlyphAsset],
+        tzolkin_numeral: GlyphAsset,
+        tzolkin_glyph: GlyphAsset,
+        haab_numeral: GlyphAsset,
+        haab_glyph: GlyphAsset,
     ) -> None:
         for index, mark in enumerate(self.long_count.marks):
-            mark.set_numeral(long_count_texts[index] if index < len(long_count_texts) else DEFAULT_NUMERAL_SYMBOLS["shell"])
-        self.tzolkin.set_done(tzolkin_text, tzolkin_glyph)
-        self.haab.set_done(haab_text, haab_glyph)
+            mark.set_numeral(
+                long_count_assets[index] if index < len(long_count_assets) else DEFAULT_NUMERAL_SYMBOLS["shell"]
+            )
+        self.tzolkin.set_done(tzolkin_numeral, tzolkin_glyph)
+        self.haab.set_done(haab_numeral, haab_glyph)
 
 
 class SymbolStageWidget(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.glyphs: dict[str, object] = {
-            "pending": "◌",
-            "numerals": DEFAULT_NUMERAL_SYMBOLS,
-            "tzolkin_signs": {"default": "✦"},
-            "haab_months": {"default": "▣"},
+            "pending": {"kind": "text", "value": "◌"},
+            "numerals": {},
+            "tzolkin_signs": {"default": {"kind": "text", "value": "✦"}},
+            "haab_months": {"default": {"kind": "text", "value": "▣"}},
         }
 
         layout = QVBoxLayout(self)
@@ -240,9 +326,13 @@ class SymbolStageWidget(QWidget):
         self.glyph_strip.update_labels(labels)
 
     def update_glyphs(self, glyph_manifest: dict) -> None:
-        mode = glyph_manifest.get("mode", "placeholder")
-        source = glyph_manifest.get(mode) or glyph_manifest.get("placeholder", {})
-        self.glyphs.update({key: value for key, value in source.items() if value})
+        self.glyphs.update(
+            {
+                key: value
+                for key, value in glyph_manifest.items()
+                if key in {"pending", "numerals", "tzolkin_signs", "haab_months"} and value
+            }
+        )
         self.reset()
 
     def update_state(self, state: InteractionState) -> None:
@@ -251,31 +341,40 @@ class SymbolStageWidget(QWidget):
     def show_result(self, result: MayaDate) -> None:
         self.glyph_strip.set_done(
             self._long_count_numerals(result.long_count),
-            maya_numeral_text(self._leading_number(result.tzolkin), self._numeral_symbols()),
+            self._numeral_asset(self._leading_number(result.tzolkin)),
             self._calendar_glyph(result.tzolkin, "tzolkin_signs", "✦"),
-            maya_numeral_text(self._leading_number(result.haab), self._numeral_symbols()),
+            self._numeral_asset(self._leading_number(result.haab)),
             self._calendar_glyph(result.haab, "haab_months", "▣"),
         )
 
     def reset(self) -> None:
-        self.glyph_strip.set_pending(str(self.glyphs.get("pending", "◌")))
+        pending = self.glyphs.get("pending", {"kind": "text", "value": "◌"})
+        self.glyph_strip.set_pending(pending if isinstance(pending, (dict, str)) else "◌")
 
-    def _long_count_numerals(self, long_count: str) -> list[str]:
-        symbols = self._numeral_symbols()
+    def _long_count_numerals(self, long_count: str) -> list[GlyphAsset]:
         values = [int(part) for part in long_count.split(".") if part.isdigit()]
-        return [maya_numeral_text(value, symbols) for value in values]
+        return [self._numeral_asset(value) for value in values]
 
     def _leading_number(self, calendar_value: str) -> int:
         first_part = calendar_value.split(" ", 1)[0]
         return int(first_part) if first_part.isdigit() else 0
 
-    def _calendar_glyph(self, calendar_value: str, manifest_key: str, fallback: str) -> str:
+    def _calendar_glyph(self, calendar_value: str, manifest_key: str, fallback: str) -> GlyphAsset:
         glyphs = self.glyphs.get(manifest_key, {})
         if not isinstance(glyphs, dict):
             return fallback
 
         name = calendar_value.split(" ", 1)[1] if " " in calendar_value else ""
-        return str(glyphs.get(name) or glyphs.get("default") or fallback)
+        value = glyphs.get(name) or glyphs.get("default") or fallback
+        return value if isinstance(value, (dict, str)) else fallback
+
+    def _numeral_asset(self, value: int) -> GlyphAsset:
+        numerals = self.glyphs.get("numerals", {})
+        if isinstance(numerals, dict):
+            glyph = numerals.get(str(value))
+            if isinstance(glyph, (dict, str)):
+                return glyph
+        return maya_numeral_text(value, self._numeral_symbols())
 
     def _numeral_symbols(self) -> dict[str, str]:
         symbols = self.glyphs.get("numerals", {})
@@ -283,5 +382,10 @@ class SymbolStageWidget(QWidget):
             return DEFAULT_NUMERAL_SYMBOLS
 
         merged = DEFAULT_NUMERAL_SYMBOLS.copy()
-        merged.update({str(key): str(value) for key, value in symbols.items() if value})
+        text_symbols = {
+            str(key): str(value)
+            for key, value in symbols.items()
+            if key in DEFAULT_NUMERAL_SYMBOLS and isinstance(value, str) and value
+        }
+        merged.update(text_symbols)
         return merged
